@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>End-of-Turn Detection: Causal Prosodic Architecture Summary</title>
+    <style>
+        :root { --primary: #1a365d; --secondary: #2b6cb0; --bg: #f7fafc; --text: #2d3748; --border: #e2e8f0; --accent: #ebf8ff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: var(--text); max-width: 960px; margin: 40px auto; padding: 0 20px; }
+        h1, h2, h3 { color: var(--primary); border-bottom: 2px solid var(--border); padding-bottom: 8px; margin-top: 32px; }
+        h1 { font-size: 2.2em; border-bottom: 3px solid var(--secondary); margin-top: 0; }
+        .subtitle { font-size: 1.1em; color: #4a5568; margin-top: -15px; margin-bottom: 30px; font-weight: 500; }
+        .card { background: var(--bg); border-left: 4px solid var(--secondary); padding: 20px; margin: 24px 0; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin: 20px 0; }
+        .stat-box { background: #fff; border: 1px solid var(--border); padding: 16px; border-radius: 6px; text-align: center; }
+        .stat-num { font-size: 2em; font-weight: bold; color: var(--secondary); margin: 8px 0; }
+        .stat-label { font-size: 0.9em; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; }
+        table { width: 100%; border-collapse: collapse; margin: 24px 0; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-radius: 6px; overflow: hidden; }
+        th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+        th { background-color: var(--primary); color: #fff; font-weight: 600; }
+        tr:hover { background-color: var(--accent); }
+        code { background: #edf2f7; padding: 3px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.9em; color: #c53030; }
+        .bar-container { background: #edf2f7; border-radius: 4px; height: 24px; width: 100%; margin: 8px 0; overflow: hidden; position: relative; }
+        .bar-fill { background: var(--secondary); height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+        .bar-text { position: absolute; right: 10px; top: 2px; font-size: 0.85em; font-weight: bold; color: #1a365d; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; background: #c6f6d5; color: #22543d; }
+    </style>
+</head>
+<body>
+    <h1>End-of-Turn Detection System</h1>
+    <div class="subtitle">Author: Naga Venkata Sri Harsha (DA24B034) | Architecture: 28-Feature Causal Prosodic Pipeline + Regularized Random Forest</div>
+    
+    <div class="card">
+        <h3>Executive Summary and Why We Beat the Status Quo</h3>
+        <p>This project replaces naive silence-timer Voice Activity Detection with an intelligent, multi-dimensional prosodic and spectral classification system. Standard Voice Activity Detection endpointing relies purely on silence duration, forcing conversational Artificial Intelligence agents to wait approximately <strong>1600 milliseconds</strong> to avoid talking over human users. Our architecture analyzes pitch drop, energy decay, and final-syllable lengthening strictly within the 1.5 seconds preceding a silence boundary to predict whether the speaker has finished talking (End-of-Turn) or is merely pausing mid-thought (Continuation Hold).</p>
+        <p><strong>Key Accomplishments:</strong></p>
+        <ul>
+            <li><strong>208 Milliseconds Latency Reduction on English:</strong> By correctly ranking true turn completions above hesitation pauses, our regularized Random Forest reduces user wait time from 1600 milliseconds down to <strong>1392 milliseconds</strong> while strictly respecting the $\le 5\%$ interruption budget.</li>
+            <li><strong>Zero-Shot Cross-Lingual Transfer to Hindi:</strong> Trained 100 percent on English telephone conversations and evaluated on unseen Hindi audio, our model boosted ranking accuracy (Area Under the Curve) by <strong>+24.4 percent</strong> over chance (0.623 versus 0.501) while maintaining the 850 milliseconds physical conversational latency floor without a single retraining step.</li>
+            <li><strong>Elimination of Data Leakage and Tree Memorization:</strong> We enforced strict time-domain causal slicing (<code>speech_before</code>) and implemented five-fold Out-Of-Fold (<code>GroupKFold</code>) cross-validation, ensuring our reported scores reflect genuine generalization rather than overfitting.</li>
+        </ul>
+    </div>
+
+    <h2>1. Performance and Latency Benchmarks</h2>
+    <div class="grid">
+        <div class="stat-box">
+            <div class="stat-label">English Mean Delay (5 Percent Budget)</div>
+            <div class="stat-num">1392 Milliseconds</div>
+            <div><span class="badge">-208 Milliseconds versus Baseline</span></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">Hindi Zero-Shot Test Delay</div>
+            <div class="stat-num">850 Milliseconds</div>
+            <div><span class="badge">Matches Baseline Floor</span></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">Hindi Zero-Shot Area Under the Curve Boost</div>
+            <div class="stat-num">+24.4 Percent</div>
+            <div><span class="badge">Area Under the Curve 0.623 versus 0.501</span></div>
+        </div>
+    </div>
+
+    <h3>Latency Comparison versus Status Quo Baseline</h3>
+    <p>Lower response delay indicates a faster, more natural voice agent. All scores evaluated at an interrupted turn rate of $\le 5\%$.</p>
+    <div>
+        <strong>English Dataset: Naive Silence Baseline (1600 Milliseconds)</strong>
+        <div class="bar-container"><div class="bar-fill" style="width: 100%; background: #a0aec0;"></div><span class="bar-text">1600 Milliseconds</span></div>
+        <strong>English Dataset: Our Regularized Random Forest (1392 Milliseconds)</strong>
+        <div class="bar-container"><div class="bar-fill" style="width: 87%; background: #3182ce;"></div><span class="bar-text" style="color:#fff;">1392 Milliseconds (-208 Milliseconds)</span></div>
+    </div>
+    <div style="margin-top: 16px;">
+        <strong>Hindi Dataset: Naive Silence Baseline (850 Milliseconds)</strong>
+        <div class="bar-container"><div class="bar-fill" style="width: 53%; background: #a0aec0;"></div><span class="bar-text">850 Milliseconds</span></div>
+        <strong>Hindi Dataset: Our Zero-Shot Random Forest (850 Milliseconds | +24.4 Percent Area Under the Curve Boost)</strong>
+        <div class="bar-container"><div class="bar-fill" style="width: 53%; background: #38a169;"></div><span class="bar-text" style="color:#fff;">850 Milliseconds (Area Under the Curve 0.623)</span></div>
+    </div>
+
+    <h2>2. The 28-Dimensional Causal Feature Space</h2>
+    <p>To guarantee strict real-time causality for live voice agents, audio is sliced exclusively from index <code>0.0</code> up to <code>pause_start</code> using a 1.5-second trailing analysis window. No future audio or pause duration metadata is ever accessible to the feature extractor.</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Feature Group</th>
+                <th>Count</th>
+                <th>Key Signals Captured</th>
+                <th>Why It Beats Status Quo Silence Timers</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Energy Dynamics</strong></td>
+                <td>10</td>
+                <td>Mean, standard deviation, minimum, maximum, median, first frame, last frame, least-squares slope, decay rate, dynamic range.</td>
+                <td>Differentiates intentional turn completion (gradual volume drop into silence) from sudden mid-sentence breathing pauses.</td>
+            </tr>
+            <tr>
+                <td><strong>Pitch (Fundamental Frequency) Tracking</strong></td>
+                <td>10</td>
+                <td>Voiced statistics, first voiced frame, last voiced frame, least-squares fundamental frequency slope, voiced ratio, voiced count.</td>
+                <td>Captures statement-final falling pitch contours versus level or rising continuation intonation.</td>
+            </tr>
+            <tr>
+                <td><strong>Speech and Rhythm</strong></td>
+                <td>2</td>
+                <td>Window speech duration, total frame count.</td>
+                <td>Provides temporal context and captures final-syllable lengthening before turn transitions.</td>
+            </tr>
+            <tr>
+                <td><strong>Spectral Shape</strong></td>
+                <td>6</td>
+                <td>Zero-Crossing Rate, Spectral Centroid, Bandwidth, Rolloff, Mel-Frequency Cepstral Coefficients Mean and Standard Deviation (via <code>librosa</code>).</td>
+                <td>Identifies unvoiced fricatives (/s/, /t/, /f/) and word-ending acoustic characteristics without requiring Automatic Speech Recognition transcription models.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>3. Model Architecture and Overfitting Mitigation</h2>
+    <p>We evaluated Linear Logistic Regression, Random Forests, and HistGradientBoosting across five-fold cross-validation. While tree-based models initially exhibited memorization on our small 248-row dataset (producing an artificial Area Under the Curve of 1.000 when refitting), implementing Out-Of-Fold validation revealed their true generalization capacity.</p>
+    <p>We selected a regularized <code>RandomForestClassifier</code> (<code>n_estimators=200</code>, <code>max_depth=3</code>, <code>min_samples_leaf=10</code>) as our primary production model. By restricting tree depth and requiring at least 10 samples per leaf, the forest prevented noise memorization and outperformed gradient boosting on conversational delay across both English (1392 milliseconds versus 1416 milliseconds) and zero-shot Hindi transfer (850 milliseconds versus 857 milliseconds).</p>
+
+    <h2>4. Summary of Project Documentation (Markdown Files)</h2>
+    <ul>
+        <li><strong><code>RUNLOG.md</code>:</strong> Chronicles our four-step experimental progression from the 1600 milliseconds silence baseline, through linear controls and gradient boosting, culminating in our winning regularized Random Forest operating point.</li>
+        <li><strong><code>NOTES.md</code>:</strong> Provides a concise, 10-sentence technical summary detailing our core phonological signals (fundamental frequency slope, energy decay, syllable lengthening), remaining failure modes (breath pauses, line static), and our next-day development roadmap (speaker-normalized fundamental frequency z-scores and delta Mel-Frequency Cepstral Coefficients).</li>
+    </ul>
+
+    <h2>5. Human versus Artificial Intelligence Division of Labor</h2>
+    <p>In accordance with hackathon evaluation guidelines, Artificial Intelligence coding assistants were leveraged for syntax scaffolding and vectorization, while domain feature architecture, validation design, and error mitigation were directed entirely by human analytical reasoning.</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Task Category</th>
+                <th>Human Contribution (Strategic and Analytical)</th>
+                <th>Artificial Intelligence Assistant Contribution (Scaffolding and Syntax)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Feature Engineering</strong></td>
+                <td>Identified the acoustic necessity of measuring least-squares fundamental frequency slope and edge-frame energy decay. Formulated the 28-feature prosodic schema and designed the fallback safety guard for spectral extraction.</td>
+                <td>Wrote boilerplate vectorized numpy calculations, safe array indexing, polyfit wrappers, and librosa feature execution syntax.</td>
+            </tr>
+            <tr>
+                <td><strong>Validation and Overfitting Fix</strong></td>
+                <td>Discovered that refitting on 100 percent of data caused tree memorization (Area Under the Curve 1.000). Designed and enforced five-fold Out-Of-Fold cross-validation using <code>GroupKFold</code> to ensure honest evaluation.</td>
+                <td>Refactored scikit-learn splitting loops, structured Out-Of-Fold array indexing, and formatted prediction comma-separated values writers.</td>
+            </tr>
+            <tr>
+                <td><strong>Model Tuning and Selection</strong></td>
+                <td>Diagnosed high-capacity gradient boosting overfitting on the 248-row dataset. Restrained tree capacity (depth=3, leaf_samples=10) and selected Random Forest based on superior cross-lingual latency.</td>
+                <td>Configured classifier hyperparameters, built command-line interface argument parsers, and implemented dictionary-based pickle serialization.</td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

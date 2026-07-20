@@ -1,0 +1,10 @@
+1. Our acoustic pipeline extracts twenty-eight causal prosodic and spectral features from the final 1.5 seconds of speech strictly preceding `pause_start`, guaranteeing zero future data leakage.
+2. The primary signals driving End-of-Turn differentiation are least-squares fundamental frequency pitch slope (where statements drop in pitch while mid-thought hesitations stay level or rise) and edge-frame energy decay.
+3. Voiced ratio and speech duration metrics capture final-syllable lengthening, a universal conversational marker indicating a speaker is relinquishing the floor.
+4. Integrating `librosa` spectral shape features—including zero-crossing rate, spectral centroid, bandwidth, rolloff, and Mel-Frequency Cepstral Coefficients statistics—allows the model to identify word-final unvoiced fricatives without heavy Automatic Speech Recognition transcription models.
+5. We implemented five-fold Out-Of-Fold (`GroupKFold`) cross-validation to prevent decision tree memorization on small datasets and to generate honest out-of-sample probability rankings for the evaluation scorer.
+6. A regularized `RandomForestClassifier` (`max_depth=3`, `min_samples_leaf=10`) proved superior to high-capacity gradient boosting on our 248-row dataset, shaving 208 milliseconds off the English baseline while achieving a +24.4 percent Area Under the Curve boost on zero-shot Hindi transfer.
+7. The model still fails on spontaneous breath pauses where users trail off their volume while searching for words or breathing heavily into the microphone.
+8. Background line static, microphone pops, or sudden background noise spikes right at the silence boundary can also distort short-time energy slope calculations and trigger premature interruptions.
+9. With one more day of development, we would implement speaker-normalized fundamental frequency z-scores across historical conversation turns to account for varying natural vocal ranges across different speakers.
+10. We would also extract delta and delta-delta coefficients for the Mel-Frequency Cepstral Coefficients features and dynamically adapt the trailing analysis window length based on the user's historical speaking rate.
